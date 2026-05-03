@@ -1,0 +1,60 @@
+https://colab.research.google.com/drive/18U9V7VqxWxdIHGQk4uIbw8ZWrNAcvB4B#scrollTo=rXYXhOc51F2a
+
+Code
+!pip install pandas numpy matplotlib seaborn scikit-learn
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.cluster import KMeans
+from sklearn.preprocessing import StandardScaler
+np.random.seed(42)
+
+data = {
+    "CustomerID": range(1, 501),
+    "Recency": np.random.randint(1, 100, 500),
+    "Frequency": np.random.randint(1, 20, 500),
+    "Monetary": np.random.randint(1000, 50000, 500)
+}
+
+df = pd.DataFrame(data)
+df.head()
+df.describe()
+sns.pairplot(df)
+plt.show()
+scaler = StandardScaler()
+scaled_data = scaler.fit_transform(df[['Recency', 'Frequency', 'Monetary']])
+
+kmeans = KMeans(n_clusters=4, random_state=42)
+df['Cluster'] = kmeans.fit_predict(scaled_data)
+plt.figure(figsize=(8,5))
+sns.scatterplot(x=df['Frequency'], y=df['Monetary'], hue=df['Cluster'], palette='viridis')
+plt.title("Customer Segments")
+plt.show()
+segment_analysis = df.groupby('Cluster').mean()
+segment_analysis
+def label_customer(row):
+    if row['Cluster'] == 0:
+        return 'High Value'
+    elif row['Cluster'] == 1:
+        return 'Medium Value'
+    elif row['Cluster'] == 2:
+        return 'Low Value'
+    else:
+        return 'At Risk'
+
+df['Segment'] = df.apply(label_customer, axis=1)
+df.head()
+import sqlite3
+
+conn = sqlite3.connect(':memory:')
+df.to_sql('customers', conn, index=False)
+
+query = """
+SELECT Segment, COUNT(*) as total_customers, AVG(Monetary) as avg_spending
+FROM customers
+GROUP BY Segment
+"""
+
+pd.read_sql(query, conn)
